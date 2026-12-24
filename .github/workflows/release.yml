@@ -1,0 +1,25 @@
+name: Release shader pack
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag (e.g. v1.0)
+        required: true
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip the pack
+        run: zip -r "BedrockStyle_RT_${TAG}.zip" shaders README.md
+        env:
+          TAG: ${{ inputs.version || github.ref_name }}
+      - name: Publish pre-release
+        run: gh release create "$TAG" "BedrockStyle_RT_${TAG}.zip" --title "BedrockStyle RT $TAG" --generate-notes --prerelease --target "$GITHUB_SHA"
+        env:
+          TAG: ${{ inputs.version || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
