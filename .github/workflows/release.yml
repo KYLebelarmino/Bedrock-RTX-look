@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Zip the pack
-        run: zip -r "BedrockStyle_RT_${TAG}.zip" shaders README.md NOTICE.md LICENSE
+        run: zip -r "BedrockStyle_RT_${TAG}.zip" shaders README.md
         env:
           TAG: ${{ inputs.version || github.ref_name }}
       - name: Publish pre-release

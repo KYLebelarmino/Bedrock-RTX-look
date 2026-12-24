@@ -6,13 +6,10 @@ in vec4 color;
 in vec3 scenePos;
 in mat3 tbn;
 flat in int blockId;
-uniform sampler2D waterTex;
-vec3 waterNormal(vec2 p) {
+float waveHeight(vec2 p) {
     float t = frameTimeCounter;
-    vec2 a = texture(waterTex, p / 9.0 + t * vec2(0.020, 0.012)).xy * 2.0 - 1.0;
-    vec2 b = texture(waterTex, p / 4.0 - t * vec2(0.015, 0.028)).xy * 2.0 - 1.0;
-    vec2 n = (a + b) * WAVE_STRENGTH;
-    return normalize(vec3(n.x, 1.0, n.y));
+    return 0.030 * sin(dot(p, vec2(0.9, 0.4)) * 1.7 + t * 1.4) + 0.018 * sin(dot(p, vec2(-0.5, 0.8)) * 3.1 + t * 2.1)
+         + 0.008 * sin(dot(p, vec2(0.2, -1.0)) * 6.3 + t * 3.0);
 }
 /* RENDERTARGETS: 3,4 */
 void main() {
@@ -24,7 +21,8 @@ void main() {
         kind = 1.0;
         if (abs(ng.y) > 0.9) {
             vec2 p = (scenePos + cameraPosition).xz;
-            n = waterNormal(p);
+            float h = waveHeight(p);
+            n = normalize(vec3(h - waveHeight(p + vec2(0.1, 0)), 0.1, h - waveHeight(p + vec2(0, 0.1))));
             n.y *= sign(ng.y);
         }
     } else if (tex.a < 0.01) discard;

@@ -1,11 +1,21 @@
-# Bedrock RTX look - Iris shader v3
+BedrockStyle RT v4 - Iris shader pack (SSBO voxels, path traced GI, no compute, no custom images)
 
-2D shadow map sun shadows, SSBO voxel ray traced GI and reflections, sky and sun colour from RTX data files.
-Box clouds from the vanilla cloud map, biome-coloured water, no vanilla fog.
-OpenGL 4.3+, no compute shaders, no custom images. Iris 1.7+.
+Install: put the zip in .minecraft/shaderpacks and select it in Iris (Iris 1.7 or newer).
+A labPBR resource pack is needed for real normal / height / metal / emission maps.
 
-Install: put the release zip in `shaderpacks` (do not extract).
+Status: all programs compile and link on Mesa (OpenGL 4.5 compatibility). NOT yet run in Minecraft.
 
-Status: compiles and links on Mesa OpenGL 4.5. Not yet tested in Minecraft.
+Design
+- Sun shadows: 2D shadow map with PCSS soft penumbra and coloured translucency.
+- Voxels: 128x64x128 blocks around the camera, written by fragment shaders in the shadow pass (25 MB SSBO).
+  The shadow pass only submits the geometry; the shadow map itself is not voxelized.
+- GI: voxel path tracing (sky, sun bounce, emissive), temporal + a-trous denoise, half resolution.
+- Reflections and water: voxel ray traced (no screen-space reflections). Refraction is screen-space.
 
-Limits: entities are not in reflections or GI; slabs/stairs are full cubes to the ray tracer.
+Known limits
+- Entities and the player are not in the voxel grid, so they are not reflected and cast no GI.
+- Slabs, stairs, fences etc. are full cubes to the ray tracer. Plants are skipped.
+- Voxel normals are face normals. Hit materials use block-type defaults, not specular maps.
+- Glass/water seen through other glass is not layered. Overworld is the tuned dimension.
+- The dense grid is not sparse; 8x8x8 bricks only speed up empty space.
+- Adaptive ray count is not implemented.

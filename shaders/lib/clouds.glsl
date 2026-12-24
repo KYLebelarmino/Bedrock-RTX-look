@@ -1,7 +1,10 @@
-// Box clouds shaped by the game's own cloud map: 12x4x12 block cells, as in vanilla.
-uniform sampler2D cloudTex;
+// Box clouds in 12x4x12 block cells, like vanilla.
 const float CLOUD_CELL = 12.0, CLOUD_THICK = 4.0;
-bool cloudCell(ivec2 c) { return texelFetch(cloudTex, c & 255, 0).a > 0.5; }
+float cellHash(ivec2 c) { uvec2 q = uvec2(c & 255); uint h = q.x * 1597334677u ^ q.y * 3812015801u; h *= 2654435761u; return float(h >> 8u) / 16777216.0; }
+bool cloudCell(ivec2 c) {
+    ivec2 big = ivec2(floor(vec2(c) / 3.0));
+    return 0.65 * cellHash(big) + 0.35 * cellHash(c + 19) < mix(CLOUD_COVERAGE, 0.9, rainStrength);
+}
 vec2 cloudSpace(vec2 xz) { return (xz + vec2(frameTimeCounter * 0.6, 3.96)) / CLOUD_CELL; }
 float cloudSunVisibility(vec3 p, vec3 L) {
     float v = 1.0;

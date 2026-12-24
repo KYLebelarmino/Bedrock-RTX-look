@@ -25,7 +25,6 @@ void main() {
     vec3 ambient = skyRadiance(vec3(0, 1, 0));
 
     bool weather = abs(data.z - 0.25) < 0.1;
-    // Biome water colour (default ocean blue when the surface is not in view).
     vec3 waterCol = toLinear(data.z > 0.75 ? tint.rgb : vec3(0.247, 0.463, 0.894));
     if (data.z > 0.4 && d0 < 1.0) {
         bool water = data.z > 0.75;

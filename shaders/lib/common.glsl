@@ -1,5 +1,4 @@
 #include "/lib/settings.glsl"
-#define CAUSTIC_MEAN 0.083
 uniform mat4 gbufferModelView, gbufferModelViewInverse, gbufferProjection, gbufferProjectionInverse;
 uniform mat4 gbufferPreviousModelView, gbufferPreviousProjection;
 uniform mat4 shadowModelView, shadowProjection, shadowModelViewInverse;
