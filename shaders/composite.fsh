@@ -8,7 +8,8 @@
 #include "/lib/trace.glsl"
 uniform sampler2D depthtex0, depthtex1, colortex3, colortex4, colortex10;
 in vec2 texcoord;
-const vec3 WATER_ABSORB = vec3(0.32, 0.085, 0.055);
+// Absorption follows the biome water colour.
+vec3 waterAbsorb(vec3 c) { return (1.0 - c) * vec3(0.30, 0.14, 0.06) + 0.02; }
 /* RENDERTARGETS: 10 */
 void main() {
     ivec2 px = ivec2(texcoord * viewSize());
@@ -24,6 +25,8 @@ void main() {
     vec3 ambient = skyRadiance(vec3(0, 1, 0));
 
     bool weather = abs(data.z - 0.25) < 0.1;
+    // Biome water colour (default ocean blue when the surface is not in view).
+    vec3 waterCol = toLinear(data.z > 0.75 ? tint.rgb : vec3(0.247, 0.463, 0.894));
     if (data.z > 0.4 && d0 < 1.0) {
         bool water = data.z > 0.75;
         vec3 n = octDecode(data.xy);
@@ -37,8 +40,8 @@ void main() {
         float thick = max(length(scenePosition(ruv, texture(depthtex1, ruv).r) - p0), 0.0);
         if (water) {
             if (isEyeInWater == 0) {
-                vec3 T = exp(-WATER_ABSORB * thick);
-                vec3 scatter = vec3(0.01, 0.07, 0.09) * (ambient * 0.6 + sunIrradiance() * 0.07) * skyLm;
+                vec3 T = exp(-waterAbsorb(waterCol) * thick);
+                vec3 scatter = waterCol * (ambient * 0.5 + sunIrradiance() * 0.04) * skyLm;
                 behind = behind * T + scatter * (1.0 - T);
             }
         } else behind *= mix(vec3(1), toLinear(tint.rgb), clamp(tint.a * 1.4, 0.0, 1.0));
@@ -67,8 +70,8 @@ void main() {
 
     float len = d0 >= 1.0 ? shadowDistance : min(dist, shadowDistance);
     if (isEyeInWater == 1) {
-        vec3 T = exp(-WATER_ABSORB * dist * 1.3);
-        color = color * T + vec3(0.01, 0.08, 0.12) * (ambient + sunIrradiance() * 0.06) * (0.1 + 0.9 * skyEye) * (1.0 - T);
+        vec3 T = exp(-waterAbsorb(waterCol) * dist * 1.3);
+        color = color * T + waterCol * 0.5 * (ambient + sunIrradiance() * 0.06) * (0.1 + 0.9 * skyEye) * (1.0 - T);
     } else if (isEyeInWater == 2) {
         color = mix(vec3(2.0, 0.35, 0.02), color, exp(-dist * 1.5));
     } else if (hasSkylight) {
@@ -76,7 +79,6 @@ void main() {
         float sunY = sunDir().y;
         float morning = exp(-abs(sunY - 0.08) * 7.0);
         float dens = 0.0012 * FOG_DENSITY * (1.0 + 3.0 * morning + 4.0 * rainStrength);
-        vec3 fogTint = mix(vec3(1), toLinear(fogColor) / max(luma(toLinear(fogColor)), 0.05), 0.35);
 #if VL_STEPS > 0
         float dt = len / float(VL_STEPS), T = 1.0, mu = dot(V, lightDir());
         float phase = 0.05 + 0.6 * (1.0 - 0.49) / (4.0 * PI * pow(1.49 - 1.4 * mu, 1.5)) * 4.0;
@@ -88,15 +90,11 @@ void main() {
             float vis = step(q.z - 0.0002, texture(shadowtex1, q.xy).r) * skyEye;
             float rho = dens * exp(-max(p.y + cameraPosition.y - 64.0, 0.0) / 40.0);
             float st = exp(-rho * dt);
-            scat += T * (1.0 - st) * (sun * vis * phase + ambient * skyEye) * fogTint;
+            scat += T * (1.0 - st) * (sun * vis * phase + ambient * skyEye);
             T *= st;
         }
         color = color * T + scat;
 #endif
-        if (d0 < 1.0) {   // blend terrain into the horizon
-            float fade = smoothstep(far * 0.65, far, length(p0.xz));
-            color = mix(color, skyRadiance(normalize(vec3(V.x, max(V.y, 0.02), V.z))), fade * skyEye);
-        }
     }
     gl_FragData[0] = vec4(max(color, 0.0), 1.0);
 }

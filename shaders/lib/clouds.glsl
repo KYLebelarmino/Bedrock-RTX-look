@@ -1,44 +1,51 @@
-const float CLOUD_CELL = 12.0, CLOUD_THICK = 5.0;
-float cellHash(vec2 c) { c = mod(c, 256.0); return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
-float cellOn(vec2 c) {
-    float n = 0.6 * cellHash(floor(c / 3.0)) + 0.4 * cellHash(c + 19.0);
-    return step(n, mix(CLOUD_COVERAGE, 0.9, rainStrength));
+// Box clouds shaped by the game's own cloud map: 12x4x12 block cells, as in vanilla.
+uniform sampler2D cloudTex;
+const float CLOUD_CELL = 12.0, CLOUD_THICK = 4.0;
+bool cloudCell(ivec2 c) { return texelFetch(cloudTex, c & 255, 0).a > 0.5; }
+vec2 cloudSpace(vec2 xz) { return (xz + vec2(frameTimeCounter * 0.6, 3.96)) / CLOUD_CELL; }
+float cloudSunVisibility(vec3 p, vec3 L) {
+    float v = 1.0;
+    for (int i = 1; i <= 4; i++) {
+        vec3 q = p + L * float(i) * 2.5;
+        if (q.y > CLOUD_HEIGHT && q.y < CLOUD_HEIGHT + CLOUD_THICK && cloudCell(ivec2(floor(cloudSpace(q.xz))))) v *= 0.7;
+    }
+    return v;
 }
-// p: absolute world position (x/z) with y in blocks.
-float cloudDensity(vec3 p) {
-    float h = (p.y - CLOUD_HEIGHT) / CLOUD_THICK;
-    if (h < 0.0 || h > 1.0) return 0.0;
-    vec2 q = (p.xz + vec2(frameTimeCounter * 0.6, 0.0)) / CLOUD_CELL - 0.5;
-    vec2 i = floor(q), f = smoothstep(0.35, 0.65, fract(q));
-    float d = mix(mix(cellOn(i), cellOn(i + vec2(1, 0)), f.x), mix(cellOn(i + vec2(0, 1)), cellOn(i + 1.0), f.x), f.y);
-    return smoothstep(0.35, 0.65, d) * smoothstep(0.0, 0.12, h) * smoothstep(1.0, 0.75, h) * CLOUD_DENSITY;
-}
-// rgb = in-scattered light, a = transmittance.
+// rgb = in-scattered light, a = transmittance. ro is an absolute world position.
 vec4 renderClouds(vec3 ro, vec3 rd, float maxT, int steps) {
 #ifdef CLOUDS
-    if (!hasSkylight || abs(rd.y) < 0.01) return vec4(0, 0, 0, 1);
+    if (!hasSkylight || abs(rd.y) < 0.005) return vec4(0, 0, 0, 1);
     float a = (CLOUD_HEIGHT - ro.y) / rd.y, b = (CLOUD_HEIGHT + CLOUD_THICK - ro.y) / rd.y;
-    float t0 = max(min(a, b), 0.0), t1 = min(min(max(a, b), maxT), 1500.0);
+    float t0 = max(min(a, b), 0.0), t1 = min(min(max(a, b), maxT), 1800.0);
     if (t1 <= t0) return vec4(0, 0, 0, 1);
-    float dt = min((t1 - t0) / float(steps), 6.0), T = 1.0;
-    vec3 L = lightDir(), col = vec3(0);
-    vec3 sun = sunIrradiance(), amb = skyRadiance(vec3(0, 1, 0));
-    float mu = dot(rd, L), phase = 0.18 + 0.35 * pow(max(mu, 0.0), 8.0);
-    float t = t0 + dt * rand();
-    for (int i = 0; i < steps && t < t1 && T > 0.02; i++, t += dt) {
-        vec3 p = ro + rd * t;
-        float d = cloudDensity(p);
-        if (d <= 0.0) continue;
-        float od = 0.0;
-        for (int k = 1; k <= 3; k++) od += cloudDensity(p + L * float(k) * 1.6) * 1.6;
-        float h = clamp((p.y - CLOUD_HEIGHT) / CLOUD_THICK, 0.0, 1.0);
-        vec3 s = sun * (exp(-od) * 0.8 + 0.2 * exp(-od * 0.25)) * phase + amb * mix(0.55, 1.3, h);
-        float st = exp(-d * dt);
-        col += T * (1.0 - st) * s;
-        T *= st;
+    vec2 o = cloudSpace(ro.xz), d = rd.xz / CLOUD_CELL;
+    d = mix(d, vec2(1e-7), lessThan(abs(d), vec2(1e-7)));
+    vec2 p = o + d * t0;
+    ivec2 cell = ivec2(floor(p)), stp = ivec2(sign(d));
+    vec2 delta = abs(1.0 / d), side = t0 + (vec2(cell) + step(vec2(0), d) - p) / d;
+    vec3 n = vec3(0, -sign(rd.y), 0);
+    float t = t0, inside = 0.0, hitT = -1.0;
+    vec3 hitN = n;
+    for (int i = 0; i < steps * 3 && t < t1; i++) {
+        float next = min(min(side.x, side.y), t1);
+        if (cloudCell(cell)) {
+            if (hitT < 0.0) { hitT = t; hitN = n; }
+            inside += next - t;
+        }
+        t = next;
+        if (side.x < side.y) { side.x += delta.x; cell.x += stp.x; n = vec3(-stp.x, 0, 0); }
+        else { side.y += delta.y; cell.y += stp.y; n = vec3(0, 0, -stp.y); }
     }
-    float fade = exp(-t0 / 900.0);
-    return vec4(col * fade, mix(1.0, T, fade));
+    if (hitT < 0.0) return vec4(0, 0, 0, 1);
+    vec3 L = lightDir(), pos = ro + rd * (hitT + 0.05);
+    float facing = max(dot(hitN, L), 0.0);
+    float shade = hitN.y > 0.5 ? 1.25 : (hitN.y < -0.5 ? 0.65 : 0.95);
+    float forward = pow(max(dot(rd, L), 0.0), 8.0);
+    vec3 col = sunIrradiance() * cloudSunVisibility(pos, L) * (0.05 + 0.08 * facing + 0.12 * forward)
+             + skyRadiance(vec3(0, 1, 0)) * shade;
+    col = mix(col, vec3(luma(col)) * 0.6, rainStrength * 0.7);
+    float alpha = (1.0 - exp(-max(inside, 1.0) * CLOUD_DENSITY)) * exp(-hitT / 1400.0);
+    return vec4(col * alpha, 1.0 - alpha);
 #else
     return vec4(0, 0, 0, 1);
 #endif
@@ -47,8 +54,8 @@ float cloudShadow(vec3 worldPos) {
 #ifdef CLOUDS
     vec3 L = lightDir();
     if (!hasSkylight || L.y < 0.05) return 1.0;
-    vec3 p = worldPos + L * max((CLOUD_HEIGHT + CLOUD_THICK * 0.4 - worldPos.y) / L.y, 0.0);
-    return mix(1.0, 0.3, clamp(cloudDensity(p) / CLOUD_DENSITY, 0.0, 1.0));
+    vec3 p = worldPos + L * max((CLOUD_HEIGHT + CLOUD_THICK * 0.5 - worldPos.y) / L.y, 0.0);
+    return cloudCell(ivec2(floor(cloudSpace(p.xz)))) ? 0.45 : 1.0;
 #else
     return 1.0;
 #endif

@@ -16,9 +16,8 @@
 #define POM_DEPTH 0.20        // [0.10 0.15 0.20 0.25]
 #define CLOUDS
 #define CLOUD_HEIGHT 192.0    // [96.0 128.0 192.0 256.0]
-#define CLOUD_COVERAGE 0.45   // [0.30 0.45 0.60 0.75]
-#define CLOUD_DENSITY 0.35    // [0.20 0.35 0.55]
-#define FOG_DENSITY 1.0       // [0.0 0.5 1.0 1.5 2.0]
+#define CLOUD_DENSITY 0.35    // [0.10 0.20 0.35 0.55]
+#define FOG_DENSITY 0.5       // [0.0 0.5 1.0 1.5 2.0]
 #define VL_STEPS 12           // [0 8 12 24]
 #define EXPOSURE_COMP 0.0     // [-2.0 -1.0 -0.5 0.0 0.5 1.0 2.0]
 #define SATURATION 1.05       // [0.8 0.9 1.0 1.05 1.15 1.25]

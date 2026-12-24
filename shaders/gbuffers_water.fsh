@@ -29,5 +29,5 @@ void main() {
         }
     } else if (tex.a < 0.01) discard;
     gl_FragData[0] = vec4(octEncode(n), kind, lm.y);
-    gl_FragData[1] = tex;
+    gl_FragData[1] = blockId == 1 ? vec4(color.rgb, 1.0) : tex;
 }

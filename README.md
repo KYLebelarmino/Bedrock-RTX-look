@@ -1,6 +1,7 @@
-# Bedrock RTX look - Iris shader v2
+# Bedrock RTX look - Iris shader v3
 
 2D shadow map sun shadows, SSBO voxel ray traced GI and reflections, sky and sun colour from RTX data files.
+Box clouds from the vanilla cloud map, biome-coloured water, no vanilla fog.
 OpenGL 4.3+, no compute shaders, no custom images. Iris 1.7+.
 
 Install: put the release zip in `shaderpacks` (do not extract).
